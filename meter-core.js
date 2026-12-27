@@ -14,6 +14,26 @@ const COMMON = new Set([
 
 const SEQUENCES = ["abcdefghijklmnopqrstuvwxyz", "0123456789", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
 
+// Attackers try leetspeak variants of common passwords first too:
+// p@ssw0rd, 1l0vey0u, k@thm@ndu. Undo the usual substitutions (and strip
+// a trailing digit/symbol tail) before checking the common list.
+const LEET = { "@": "a", "4": "a", "8": "b", "3": "e", "6": "g", "1": "i", "!": "i", "0": "o", "$": "s", "5": "s", "7": "t", "2": "z" };
+
+function deleet(pw) {
+  return pw.toLowerCase().replace(/[@48361!0$572]/g, (c) => LEET[c]);
+}
+
+function isCommon(pw) {
+  const lower = pw.toLowerCase();
+  if (COMMON.has(lower)) return true;
+  if (COMMON.has(deleet(pw))) return true;
+  // Common word + a digit/symbol tail attackers brute-force instantly,
+  // with or without leetspeak in the word itself (k@thm@ndu123).
+  const stripped = lower.replace(/[\d!@#$%^&*._-]+$/, "");
+  return stripped.length >= 4 &&
+    (COMMON.has(stripped) || COMMON.has(deleet(stripped)));
+}
+
 function charPool(pw) {
   let pool = 0;
   if (/[a-z]/.test(pw)) pool += 26;
@@ -30,7 +50,7 @@ function entropyBits(pw) {
   let bits = pw.length * Math.log2(pool);
 
   const lower = pw.toLowerCase();
-  if (COMMON.has(lower)) return Math.min(bits, 8);
+  if (isCommon(pw)) return Math.min(bits, 8);
 
   // Repeated characters / repeated blocks carry little extra entropy.
   const unique = new Set(pw).size;
@@ -96,6 +116,7 @@ function tips(pw) {
   if (!pw) return out;
   const lower = pw.toLowerCase();
   if (COMMON.has(lower)) out.push("This is on every attacker's common-password list. Change it.");
+  else if (isCommon(pw)) out.push("Swapping letters for symbols or adding digits (p@ssw0rd, kathmandu123) doesn't fool attackers — this is still a common password underneath.");
   if (pw.length < 12) out.push("Length beats cleverness — aim for 12+ characters, or a 4-word passphrase.");
   if (!/[^a-zA-Z0-9]/.test(pw)) out.push("Add a symbol or a space between words.");
   if (/^[A-Z][a-z]+\d{1,4}[!@#$]?$/.test(pw)) out.push("Capitalised word + digits is the most-guessed shape there is.");
@@ -111,5 +132,5 @@ function assess(pw) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { entropyBits, label, crackTime, tips, assess, COMMON };
+  module.exports = { entropyBits, label, crackTime, tips, assess, isCommon, deleet, COMMON };
 }
