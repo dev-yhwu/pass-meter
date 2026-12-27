@@ -2,7 +2,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const { entropyBits, label, crackTime, assess } = require("../meter-core.js");
+const { entropyBits, label, crackTime, assess, isCommon, tips } = require("../meter-core.js");
 
 test("empty password is zero bits", () => {
   assert.strictEqual(entropyBits(""), 0);
@@ -13,6 +13,16 @@ test("common passwords are capped as very weak", () => {
   assert.ok(entropyBits("password") <= 8);
   assert.strictEqual(label(entropyBits("123456")), "Very weak");
   assert.strictEqual(label(entropyBits("kathmandu")), "Very weak");
+});
+
+test("leetspeak variants of common passwords are still common", () => {
+  assert.ok(isCommon("p@ssw0rd"));
+  assert.ok(isCommon("1l0vey0u"));
+  assert.ok(isCommon("k@thm@ndu123"));
+  assert.ok(entropyBits("p@ssw0rd") <= 8);
+  assert.match(tips("p@ssw0rd").join(" "), /common password underneath/);
+  assert.ok(!isCommon("correct horse battery staple"));
+  assert.ok(!isCommon("Xk9$mQ2!zv"));
 });
 
 test("long passphrase beats short complex password", () => {
